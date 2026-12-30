@@ -1,38 +1,57 @@
 import requests
 from bs4 import BeautifulSoup
+import time
 
-# Love Holidays search for Egypt package holidays
 url = "https://www.loveholidays.com/holidays/egypt.html"
 
 headers = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-    "Accept-Language": "en-GB,en;q=0.9"
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+    "Accept-Language": "en-GB,en-US;q=0.9,en;q=0.8",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Referer": "https://www.google.com/",
+    "Connection": "keep-alive",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "cross-site",
+    "Sec-Fetch-User": "?1",
+    "Cache-Control": "max-age=0"
 }
 
-print("Fetching Egypt package holidays from Love Holidays...\n")
+print("Trying to fetch Egypt holidays from Love Holidays...\n")
 
 try:
-    response = requests.get(url, headers=headers, timeout=15)
-    response.raise_for_status()
+    session = requests.Session()
+    response = session.get(url, headers=headers, timeout=20)
 
-    soup = BeautifulSoup(response.text, "html.parser")
+    print(f"Status code: {response.status_code}")
 
-    # Try to find holiday cards / titles
-    holidays = soup.select("h2, h3, [class*='title'], [class*='name'], [class*='hotel']")
+    if response.status_code == 403:
+        print("\nStill blocked (403). Love Holidays is detecting the scraper.")
+        print("This is very common with travel websites.")
+    else:
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
 
-    print(f"Found {len(holidays)} possible results:\n")
+        # Try several common selectors
+        titles = soup.select("h2, h3, [class*='title'], [class*='name'], [class*='hotel'], [class*='product']")
 
-    count = 0
-    for item in holidays:
-        text = item.get_text(strip=True)
-        if text and len(text) > 10 and count < 15:  # filter short/empty text
-            count += 1
-            print(f"{count}. {text}")
+        print(f"Found {len(titles)} possible items:\n")
 
-    if count == 0:
-        print("No clear results found. The page structure may have changed or is protected.")
+        count = 0
+        for item in titles:
+            text = item.get_text(strip=True)
+            if text and 15 < len(text) < 120:
+                count += 1
+                print(f"{count}. {text}")
+                if count >= 12:
+                    break
+
+        if count == 0:
+            print("No useful results found. The page is probably protected or structured differently.")
 
 except Exception as e:
     print("Error:", e)
 
-print("\nDone.")
+print("\nFinished.")
